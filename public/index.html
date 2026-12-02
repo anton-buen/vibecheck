@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>vibecheck</title>
   
   <!-- Favicon -->
@@ -134,30 +134,44 @@
             <!-- Vibe Picker (iOS-style) -->
             <div class="vibe-picker-container-compact">
               <label class="field-label">How are you really feeling?</label>
-              <div class="vibe-picker-wrapper">
-                <div class="vibe-picker" id="vibe-picker">
-                  <div class="vibe-picker-item" data-level="1">
-                    <span class="vibe-num">1</span>
-                    <span class="vibe-label">Heavy</span>
-                  </div>
-                  <div class="vibe-picker-item" data-level="2">
-                    <span class="vibe-num">2</span>
-                    <span class="vibe-label">Drained</span>
-                  </div>
-                  <div class="vibe-picker-item active" data-level="3">
-                    <span class="vibe-num">3</span>
-                    <span class="vibe-label">Steady</span>
-                  </div>
-                  <div class="vibe-picker-item" data-level="4">
-                    <span class="vibe-num">4</span>
-                    <span class="vibe-label">Good</span>
-                  </div>
-                  <div class="vibe-picker-item" data-level="5">
-                    <span class="vibe-num">5</span>
-                    <span class="vibe-label">Great</span>
+              <div class="vibe-picker-outer">
+                <!-- Static overlay elements -->
+                <div class="vibe-picker-highlight"></div>
+                <div class="vibe-picker-vignette-top"></div>
+                <div class="vibe-picker-vignette-bottom"></div>
+                
+                <!-- Scrollable viewport -->
+                <div class="vibe-picker-wrapper">
+                  <div class="vibe-picker" id="vibe-picker">
+                    <!-- Top spacer for centering -->
+                    <div class="vibe-picker-spacer"></div>
+                    
+                    <!-- Snap items -->
+                    <div class="vibe-picker-item" data-level="1">
+                      <span class="vibe-num">1</span>
+                      <span class="vibe-label">Heavy</span>
+                    </div>
+                    <div class="vibe-picker-item" data-level="2">
+                      <span class="vibe-num">2</span>
+                      <span class="vibe-label">Drained</span>
+                    </div>
+                    <div class="vibe-picker-item active" data-level="3">
+                      <span class="vibe-num">3</span>
+                      <span class="vibe-label">Steady</span>
+                    </div>
+                    <div class="vibe-picker-item" data-level="4">
+                      <span class="vibe-num">4</span>
+                      <span class="vibe-label">Good</span>
+                    </div>
+                    <div class="vibe-picker-item" data-level="5">
+                      <span class="vibe-num">5</span>
+                      <span class="vibe-label">Great</span>
+                    </div>
+                    
+                    <!-- Bottom spacer for centering -->
+                    <div class="vibe-picker-spacer"></div>
                   </div>
                 </div>
-                <div class="vibe-picker-highlight"></div>
               </div>
             </div>
           </div>
