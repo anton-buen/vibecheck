@@ -339,8 +339,22 @@ const PROMPTS = [
   "Beyond 'okay lang' — how are you really?"
 ];
 
+// ========== Manila Timezone Helpers (UTC+8) ==========
+// Get current date in Manila timezone as YYYY-MM-DD
+function getManilaDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(date);
+}
+
+// Deterministic daily prompt rotation based on Manila date
+function getDailyPromptIndex(dateKey) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const dayNumber = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+  return dayNumber % PROMPTS.length;
+}
+
 // Auto-refresh interval
 let autoRefreshInterval = null;
+let activeDateKey = getManilaDateKey(); // Track current Manila date for midnight rollover
 
 // ========== Dark Mode System ==========
 const DarkMode = {
@@ -382,7 +396,7 @@ const DarkMode = {
 };
 
 // ========== State ==========
-let promptIndex = 0;
+let promptIndex = getDailyPromptIndex(activeDateKey); // Initialize with today's prompt
 let selectedLevel = 3;
 let selectedTags = new Set();
 let pulses = [];
@@ -573,6 +587,8 @@ const VIBE_CONFIG = {
 // ========== API Integration ==========
 async function loadPulses() {
   const syncBadge = document.getElementById("sync-status");
+  const todayKey = getManilaDateKey();
+  
   try {
     const res = await fetch(`/api/pulses?room=${currentRoom}`);
     const data = await res.json();
@@ -580,7 +596,17 @@ async function loadPulses() {
     if (res.ok && data.room) {
       pulses = data.pulses || [];
       roomMembers = data.members || [];
-      localStorage.setItem(`vibecheck_backup_${currentRoom}`, JSON.stringify(pulses));
+      
+      // Store with date-scoped key for automatic expiration
+      const cacheKey = `vibecheck_backup_${currentRoom}_${todayKey}`;
+      localStorage.setItem(cacheKey, JSON.stringify(pulses));
+      
+      // Clean up old date keys from localStorage
+      Object.keys(localStorage).forEach(key => {
+        if (key.startsWith(`vibecheck_backup_${currentRoom}_`) && !key.endsWith(`_${todayKey}`)) {
+          localStorage.removeItem(key);
+        }
+      });
       
       // Update sync status to Live
       syncBadge.textContent = "Live";
@@ -591,7 +617,17 @@ async function loadPulses() {
       throw new Error("Fallback to local");
     }
   } catch (err) {
-    pulses = JSON.parse(localStorage.getItem(`vibecheck_backup_${currentRoom}`) || "[]");
+    // Try date-scoped cache first, fallback to any existing cache
+    const cacheKey = `vibecheck_backup_${currentRoom}_${todayKey}`;
+    const cachedData = localStorage.getItem(cacheKey);
+    
+    if (cachedData) {
+      pulses = JSON.parse(cachedData);
+    } else {
+      // Fallback to old cache format or empty array
+      pulses = JSON.parse(localStorage.getItem(`vibecheck_backup_${currentRoom}`) || "[]");
+    }
+    
     roomMembers = [];
     
     // Update sync status to Offline
@@ -614,6 +650,16 @@ function startAutoRefresh() {
   autoRefreshInterval = setInterval(() => {
     // Only refresh if tab is visible
     if (!document.hidden) {
+      // Check for midnight rollover in Manila timezone
+      const currentDateKey = getManilaDateKey();
+      if (currentDateKey !== activeDateKey) {
+        // Date changed! Update active date and rotate prompt
+        activeDateKey = currentDateKey;
+        promptIndex = getDailyPromptIndex(activeDateKey);
+        document.getElementById("daily-prompt").textContent = PROMPTS[promptIndex];
+        console.log(`🌅 New day detected: ${activeDateKey} - Rotated to prompt ${promptIndex + 1}`);
+      }
+      
       loadPulses();
     }
   }, 15000); // 15 seconds

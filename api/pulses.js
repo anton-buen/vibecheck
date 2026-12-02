@@ -11,6 +11,11 @@ const redis =
     ? new Redis({ url: redisUrl, token: redisToken })
     : null;
 
+// Get current date in Manila timezone (UTC+8) as YYYY-MM-DD
+function getManilaDateKey(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(date);
+}
+
 // Sanitize room ID to lowercase alphanumeric + hyphens only
 function sanitizeRoomId(roomId) {
   if (!roomId || typeof roomId !== 'string') return 'general';
@@ -35,10 +40,13 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Compute today's date key in Manila timezone (UTC+8)
+    const todayKey = getManilaDateKey();
+    
     // GET: Fetch room pulses and members
     if (req.method === 'GET') {
       const roomId = sanitizeRoomId(req.query.room);
-      const pulsesKey = `vibecheck:room:${roomId}:pulses`;
+      const pulsesKey = `vibecheck:room:${roomId}:pulses:${todayKey}`;
       const membersKey = `vibecheck:room:${roomId}:members`;
       
       const pulses = (await redis.get(pulsesKey)) || [];
@@ -46,6 +54,7 @@ export default async function handler(req, res) {
       
       return res.status(200).json({ 
         room: roomId,
+        date: todayKey,
         pulses,
         members 
       });
@@ -55,7 +64,7 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const { action, room, name, role, level, tags, note, prompt } = req.body;
       const roomId = sanitizeRoomId(room);
-      const pulsesKey = `vibecheck:room:${roomId}:pulses`;
+      const pulsesKey = `vibecheck:room:${roomId}:pulses:${todayKey}`;
       const membersKey = `vibecheck:room:${roomId}:members`;
 
       // Action: Join room (add member profile)
@@ -81,7 +90,8 @@ export default async function handler(req, res) {
 
         const members = (await redis.get(membersKey)) || [];
         return res.status(200).json({ 
-          room: roomId, 
+          room: roomId,
+          date: todayKey,
           members,
           message: 'Joined room successfully' 
         });
@@ -127,8 +137,12 @@ export default async function handler(req, res) {
 
       await redis.set(pulsesKey, updated);
       
+      // Set 48-hour expiration on pulses key for automatic cleanup
+      await redis.expire(pulsesKey, 172800);
+      
       return res.status(200).json({ 
         room: roomId,
+        date: todayKey,
         pulse: newEntry, 
         pulses: updated 
       });
