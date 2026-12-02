@@ -946,211 +946,77 @@ function updateVibeSelection(level) {
   SoundFX.play(`vibe${level}`);
 }
 
-// ========== iOS-Style Vibe Picker with Smooth Momentum Scrolling ==========
+// ========== Native Scroll Snap Vibe Picker ==========
 function initVibePicker() {
+  const wrapper = document.querySelector('.vibe-picker-wrapper');
   const picker = document.getElementById('vibe-picker');
-  if (!picker) return;
+  if (!wrapper || !picker) return;
   
-  const itemHeight = 80;
+  const itemHeight = 56;
   const items = Array.from(picker.querySelectorAll('.vibe-picker-item'));
-  let currentOffset = -2 * itemHeight; // Start at level 3 (index 2)
-  let startY = 0;
-  let lastY = 0;
-  let velocityY = 0;
-  let lastTime = 0;
-  let isDragging = false;
-  let animationFrame = null;
-  let lastTickLevel = 3;
-  let isTouchDevice = false;
+  let currentLevel = 3;
+  let isScrolling = false;
+  let scrollTimeout = null;
+  let rafId = null;
   
-  function getCurrentLevel() {
-    // Calculate current level based on offset
-    const index = Math.round(-currentOffset / itemHeight);
-    return Math.max(0, Math.min(items.length - 1, index));
-  }
+  // Set initial scroll position (level 3 = index 2)
+  wrapper.scrollTop = (currentLevel - 1) * itemHeight;
+  updateActiveItem(currentLevel - 1);
   
-  function updateActiveItem() {
-    const currentIndex = getCurrentLevel();
-    
-    items.forEach((item, index) => {
-      item.classList.toggle('active', index === currentIndex);
+  function updateActiveItem(index) {
+    items.forEach((item, i) => {
+      item.classList.toggle('active', i === index);
     });
     
-    const newLevel = currentIndex + 1;
-    
-    // Play tick sound if level changed
-    if (newLevel !== lastTickLevel) {
+    const newLevel = index + 1;
+    if (newLevel !== currentLevel) {
+      currentLevel = newLevel;
+      selectedLevel = newLevel;
+      updateMascotDisplay(newLevel);
       SoundFX.play('tick');
-      lastTickLevel = newLevel;
-    }
-    
-    selectedLevel = newLevel;
-    updateMascotDisplay(newLevel);
-  }
-  
-  function applyTransform() {
-    picker.style.transform = `translateY(${currentOffset}px)`;
-    updateActiveItem();
-  }
-  
-  function snapToNearest() {
-    picker.classList.add('snapping');
-    const targetIndex = getCurrentLevel();
-    currentOffset = -targetIndex * itemHeight;
-    applyTransform();
-    
-    // Play final vibe sound
-    setTimeout(() => {
-      SoundFX.play(`vibe${selectedLevel}`);
-      picker.classList.remove('snapping');
-    }, 150);
-  }
-  
-  function momentumScroll() {
-    if (isDragging) return;
-    
-    // Apply velocity with decay
-    currentOffset += velocityY;
-    velocityY *= 0.95; // Decay factor
-    
-    // Clamp to bounds
-    const minOffset = -(items.length - 1) * itemHeight;
-    const maxOffset = 0;
-    
-    if (currentOffset > maxOffset) {
-      currentOffset = maxOffset;
-      velocityY = 0;
-    } else if (currentOffset < minOffset) {
-      currentOffset = minOffset;
-      velocityY = 0;
-    }
-    
-    applyTransform();
-    
-    // Continue momentum or snap to nearest
-    if (Math.abs(velocityY) > 0.5) {
-      animationFrame = requestAnimationFrame(momentumScroll);
-    } else {
-      snapToNearest();
     }
   }
   
-  function handleStart(e) {
-    // Detect if this is a touch device
-    if (e.type === 'touchstart') {
-      isTouchDevice = true;
-    }
+  // Handle scroll with RAF throttling
+  function handleScroll() {
+    if (rafId) return; // Already scheduled
     
-    isDragging = true;
-    picker.classList.add('dragging');
-    picker.classList.remove('snapping');
-    
-    if (animationFrame) {
-      cancelAnimationFrame(animationFrame);
-      animationFrame = null;
-    }
-    
-    startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
-    lastY = startY;
-    lastTime = Date.now();
-    velocityY = 0;
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      
+      const scrollTop = wrapper.scrollTop;
+      const index = Math.max(0, Math.min(4, Math.round(scrollTop / itemHeight)));
+      
+      updateActiveItem(index);
+      
+      // Clear existing timeout
+      clearTimeout(scrollTimeout);
+      
+      // Set timeout to play final sound when scrolling stops
+      scrollTimeout = setTimeout(() => {
+        if (currentLevel) {
+          SoundFX.play(`vibe${currentLevel}`);
+        }
+      }, 150);
+    });
   }
   
-  function handleMove(e) {
-    if (!isDragging) return;
-    
-    // Only prevent default on touch devices to avoid blocking native scroll
-    if (e.type === 'touchmove') {
-      e.preventDefault();
-    }
-    
-    const y = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
-    const deltaY = y - lastY;
-    const currentTime = Date.now();
-    const deltaTime = currentTime - lastTime;
-    
-    // Calculate velocity for momentum
-    if (deltaTime > 0) {
-      velocityY = deltaY / deltaTime * 16; // Normalize to 60fps
-    }
-    
-    currentOffset += deltaY;
-    
-    // Soft bounds (allow slight overscroll)
-    const minOffset = -(items.length - 1) * itemHeight;
-    const maxOffset = 0;
-    const overscrollFactor = 0.3;
-    
-    if (currentOffset > maxOffset) {
-      currentOffset = maxOffset + (currentOffset - maxOffset) * overscrollFactor;
-    } else if (currentOffset < minOffset) {
-      currentOffset = minOffset + (currentOffset - minOffset) * overscrollFactor;
-    }
-    
-    applyTransform();
-    
-    lastY = y;
-    lastTime = currentTime;
-  }
+  // Listen to scroll events
+  wrapper.addEventListener('scroll', handleScroll, { passive: true });
   
-  function handleEnd(e) {
-    if (!isDragging) return;
-    
-    isDragging = false;
-    picker.classList.remove('dragging');
-    
-    // Start momentum scrolling if velocity is significant
-    if (Math.abs(velocityY) > 1) {
-      animationFrame = requestAnimationFrame(momentumScroll);
-    } else {
-      snapToNearest();
-    }
-  }
-  
-  // Touch events - primary for mobile
-  picker.addEventListener('touchstart', handleStart, { passive: false });
-  picker.addEventListener('touchmove', handleMove, { passive: false });
-  picker.addEventListener('touchend', handleEnd, { passive: false });
-  picker.addEventListener('touchcancel', handleEnd, { passive: false });
-  
-  // Mouse events - for desktop
-  picker.addEventListener('mousedown', (e) => {
-    // Skip if touch was already handled
-    if (isTouchDevice) return;
-    handleStart(e);
+  // Handle direct clicks on items
+  items.forEach((item, index) => {
+    item.addEventListener('click', () => {
+      SoundFX.play('tap');
+      wrapper.scrollTo({
+        top: index * itemHeight,
+        behavior: 'smooth'
+      });
+    });
   });
   
-  document.addEventListener('mousemove', (e) => {
-    if (isTouchDevice) return;
-    handleMove(e);
-  });
-  
-  document.addEventListener('mouseup', (e) => {
-    if (isTouchDevice) return;
-    handleEnd(e);
-  });
-  
-  // Scroll wheel support
-  picker.parentElement.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    
-    velocityY = -e.deltaY * 0.5;
-    currentOffset += velocityY;
-    
-    // Clamp
-    const minOffset = -(items.length - 1) * itemHeight;
-    const maxOffset = 0;
-    currentOffset = Math.max(minOffset, Math.min(maxOffset, currentOffset));
-    
-    applyTransform();
-    
-    // Debounced snap
-    clearTimeout(picker.snapTimeout);
-    picker.snapTimeout = setTimeout(snapToNearest, 150);
-  }, { passive: false });
-  
-  // Initialize position
-  applyTransform();
+  // Initial state
+  updateActiveItem(currentLevel - 1);
 }
 
 function cyclePrompt() {

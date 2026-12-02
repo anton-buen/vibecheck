@@ -549,37 +549,33 @@ body.dark-mode .icon-sun {
   margin-bottom: 0.75rem;
 }
 
-/* ========== Vibe Picker (iOS-style with smoother scrolling) ========== */
+/* ========== Vibe Picker (Native CSS Scroll Snap) ========== */
 .vibe-picker-container {
   margin-bottom: 2rem;
 }
 
 .vibe-picker-wrapper {
   position: relative;
-  height: 240px;
+  height: 168px; /* 3 * 56px */
   background: var(--bg-secondary);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: none;
+}
+
+.vibe-picker-wrapper::-webkit-scrollbar {
+  display: none;
 }
 
 .vibe-picker {
   position: relative;
-  height: 100%;
-  padding: 96px 0;
-  cursor: grab;
-  will-change: transform;
-  /* Removed strict transition for smoother free scrolling */
-}
-
-.vibe-picker.dragging {
-  cursor: grabbing;
-}
-
-.vibe-picker.snapping {
-  transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  padding: 56px 0; /* 1 * itemHeight top and bottom padding */
 }
 
 .vibe-picker-item {
@@ -587,12 +583,14 @@ body.dark-mode .icon-sun {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  height: 80px;
+  height: 56px;
   padding: 1rem;
   opacity: 0.3;
   transform: scale(0.85);
   transition: opacity 0.2s ease, transform 0.2s ease, color 0.2s ease;
-  pointer-events: none;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  cursor: pointer;
 }
 
 .vibe-picker-item.active {
@@ -630,7 +628,7 @@ body.dark-mode .icon-sun {
   top: 50%;
   left: 0;
   right: 0;
-  height: 80px;
+  height: 56px;
   transform: translateY(-50%);
   background: linear-gradient(
     to bottom,
