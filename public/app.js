@@ -961,6 +961,7 @@ function initVibePicker() {
   let isDragging = false;
   let animationFrame = null;
   let lastTickLevel = 3;
+  let isTouchDevice = false;
   
   function getCurrentLevel() {
     // Calculate current level based on offset
@@ -1035,6 +1036,11 @@ function initVibePicker() {
   }
   
   function handleStart(e) {
+    // Detect if this is a touch device
+    if (e.type === 'touchstart') {
+      isTouchDevice = true;
+    }
+    
     isDragging = true;
     picker.classList.add('dragging');
     picker.classList.remove('snapping');
@@ -1053,7 +1059,11 @@ function initVibePicker() {
   function handleMove(e) {
     if (!isDragging) return;
     
-    e.preventDefault();
+    // Only prevent default on touch devices to avoid blocking native scroll
+    if (e.type === 'touchmove') {
+      e.preventDefault();
+    }
+    
     const y = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
     const deltaY = y - lastY;
     const currentTime = Date.now();
@@ -1083,7 +1093,7 @@ function initVibePicker() {
     lastTime = currentTime;
   }
   
-  function handleEnd() {
+  function handleEnd(e) {
     if (!isDragging) return;
     
     isDragging = false;
@@ -1097,16 +1107,28 @@ function initVibePicker() {
     }
   }
   
-  // Mouse events
-  picker.addEventListener('mousedown', handleStart);
-  document.addEventListener('mousemove', handleMove);
-  document.addEventListener('mouseup', handleEnd);
-  
-  // Touch events - attach move/end to document for better tracking
+  // Touch events - primary for mobile
   picker.addEventListener('touchstart', handleStart, { passive: false });
-  document.addEventListener('touchmove', handleMove, { passive: false });
-  document.addEventListener('touchend', handleEnd);
-  document.addEventListener('touchcancel', handleEnd);
+  picker.addEventListener('touchmove', handleMove, { passive: false });
+  picker.addEventListener('touchend', handleEnd, { passive: false });
+  picker.addEventListener('touchcancel', handleEnd, { passive: false });
+  
+  // Mouse events - for desktop
+  picker.addEventListener('mousedown', (e) => {
+    // Skip if touch was already handled
+    if (isTouchDevice) return;
+    handleStart(e);
+  });
+  
+  document.addEventListener('mousemove', (e) => {
+    if (isTouchDevice) return;
+    handleMove(e);
+  });
+  
+  document.addEventListener('mouseup', (e) => {
+    if (isTouchDevice) return;
+    handleEnd(e);
+  });
   
   // Scroll wheel support
   picker.parentElement.addEventListener('wheel', (e) => {
