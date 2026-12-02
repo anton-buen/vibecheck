@@ -1,12 +1,15 @@
 import { Redis } from '@upstash/redis';
 
-const hasRedis = process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN;
-const redis = hasRedis
-  ? new Redis({
-      url: process.env.KV_REST_API_URL,
-      token: process.env.KV_REST_API_TOKEN,
-    })
-  : null;
+// Support both Upstash variable naming conventions
+// Vercel KV uses: KV_REST_API_URL / KV_REST_API_TOKEN
+// Direct Upstash uses: UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN
+const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+
+const redis =
+  redisUrl && redisToken
+    ? new Redis({ url: redisUrl, token: redisToken })
+    : null;
 
 // Sanitize room ID to lowercase alphanumeric + hyphens only
 function sanitizeRoomId(roomId) {
