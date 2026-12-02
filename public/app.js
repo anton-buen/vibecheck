@@ -990,6 +990,7 @@ function initVibePicker() {
   
   function handleStart(e) {
     isDragging = true;
+    picker.classList.add('dragging');
     picker.classList.remove('snapping');
     
     if (animationFrame) {
@@ -1040,6 +1041,7 @@ function initVibePicker() {
     if (!isDragging) return;
     
     isDragging = false;
+    picker.classList.remove('dragging');
     
     // Start momentum scrolling if velocity is significant
     if (Math.abs(velocityY) > 1) {
@@ -1054,10 +1056,11 @@ function initVibePicker() {
   document.addEventListener('mousemove', handleMove);
   document.addEventListener('mouseup', handleEnd);
   
-  // Touch events
+  // Touch events - attach move/end to document for better tracking
   picker.addEventListener('touchstart', handleStart, { passive: false });
-  picker.addEventListener('touchmove', handleMove, { passive: false });
-  picker.addEventListener('touchend', handleEnd);
+  document.addEventListener('touchmove', handleMove, { passive: false });
+  document.addEventListener('touchend', handleEnd);
+  document.addEventListener('touchcancel', handleEnd);
   
   // Scroll wheel support
   picker.parentElement.addEventListener('wheel', (e) => {

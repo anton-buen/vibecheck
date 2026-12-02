@@ -562,7 +562,7 @@ body.dark-mode .icon-sun {
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: pan-y;
+  touch-action: none;
 }
 
 .vibe-picker {
